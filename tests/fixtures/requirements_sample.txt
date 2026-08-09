@@ -1,0 +1,16 @@
+# This is a comment line
+requests==2.31.0
+flask>=2.0.0
+numpy
+
+# Another comment
+django~=4.2.0
+pandas==2.0.3 ; python_version >= "3.8"
+# bare package name
+matplotlib
+# git URL (should be ignored)
+git+https://github.com/user/repo.git
+# editable install (should be ignored)
+-e ./local_package
+# environment marker with comment
+pytest>=7.0.0 ; python_version >= "3.8"  # for testing
