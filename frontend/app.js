@@ -22,6 +22,21 @@ const resultsHeading = document.getElementById("results-heading");
 const metaNote = document.getElementById("meta-note");
 const findingsList = document.getElementById("findings-list");
 const liveRegion = document.getElementById("copy-live");
+const badgeSection = document.getElementById("badge-section");
+const badgeImage = document.getElementById("badge-image");
+const badgeMarkdown = document.getElementById("badge-markdown");
+const badgeHtml = document.getElementById("badge-html");
+const copyMarkdownButton = document.getElementById("copy-markdown");
+const copyHtmlButton = document.getElementById("copy-html");
+const historySection = document.getElementById("history");
+const historyList = document.getElementById("history-list");
+const clearHistoryButton = document.getElementById("clear-history");
+const stageList = document.getElementById("stage-list");
+const rateLimitEl = document.getElementById("rate-limit");
+const copyReportButton = document.getElementById("copy-report");
+const historyEmpty = document.getElementById("history-empty");
+
+let lastReportData = null;
 
 /* ---------- Error reason -> user message ---------- */
 
@@ -58,6 +73,88 @@ function setState(state) {
   statusRegion.hidden = !loading;
   errorRegion.hidden = state !== STATE.ERROR;
   results.hidden = state !== STATE.CLEAN && state !== STATE.ISSUES;
+  copyReportButton.hidden = state !== STATE.CLEAN && state !== STATE.ISSUES;
+}
+
+/* ---------- Multi-step scan progress ---------- */
+
+const SCAN_STAGES = [
+  "Resolving repository…",
+  "Fetching manifest…",
+  "Checking known compromises…",
+  "Querying OSV advisories…",
+  "Generating report…",
+];
+
+let stageTimer = null;
+let activeStage = -1;
+
+function renderStageList() {
+  stageList.replaceChildren(
+    ...SCAN_STAGES.map((label, index) => {
+      const item = document.createElement("li");
+      item.className = "stage-item";
+      const marker = document.createElement("span");
+      marker.className = "stage-marker";
+      marker.textContent = String(index + 1);
+      const text = document.createElement("span");
+      text.textContent = label;
+      item.append(marker, text);
+      return item;
+    })
+  );
+}
+
+function startStageProgress() {
+  stopStageProgress(false);
+  renderStageList();
+  activeStage = -1;
+  stageTimer = window.setInterval(() => {
+    if (activeStage < SCAN_STAGES.length - 1) {
+      activeStage += 1;
+      const items = stageList.querySelectorAll(".stage-item");
+      items.forEach((item, index) => {
+        item.classList.toggle("stage-item--done", index < activeStage);
+        item.classList.toggle("stage-item--active", index === activeStage);
+      });
+      statusText.textContent = SCAN_STAGES[activeStage];
+    }
+  }, 750);
+}
+
+function stopStageProgress(allDone) {
+  if (stageTimer !== null) {
+    window.clearInterval(stageTimer);
+    stageTimer = null;
+  }
+  if (allDone) {
+    stageList.querySelectorAll(".stage-item").forEach((item) => {
+      item.classList.remove("stage-item--active");
+      item.classList.add("stage-item--done");
+    });
+  }
+}
+
+function renderRateLimit(data) {
+  const rl = data && data.rate_limit;
+  if (!rl || typeof rl.remaining !== "number") {
+    rateLimitEl.hidden = true;
+    return;
+  }
+  const remaining = rl.remaining;
+  const limit = rl.limit;
+  const ratio =
+    typeof limit === "number" && limit > 0 ? remaining / limit : 1;
+  rateLimitEl.classList.toggle("rate-limit--critical", ratio <= 0.05);
+  rateLimitEl.classList.toggle(
+    "rate-limit--low",
+    ratio > 0.05 && ratio <= 0.15
+  );
+  rateLimitEl.textContent =
+    "GitHub API calls remaining: " +
+    remaining +
+    (typeof limit === "number" ? " / " + limit : "");
+  rateLimitEl.hidden = false;
 }
 
 /* ---------- Result rendering ---------- */
@@ -120,7 +217,9 @@ function createDiffBlock(finding) {
     "aria-label",
     "Copy fixed manifest line for " + finding.package
   );
-  copyButton.addEventListener("click", () => copyLine(copyButton, diff.manifest_line_after));
+  copyButton.addEventListener("click", () =>
+    copyLine(copyButton, diff.manifest_line_after, "Fixed line copied to clipboard.")
+  );
   copyRow.append(copyButton);
 
   container.append(before, after, copyRow);
@@ -208,6 +307,7 @@ function renderResults(data) {
   );
 
   resultsHeading.hidden = false;
+  copyReportButton.hidden = false;
 
   if (findings.length === 0) {
     resultsHeading.className = "banner banner-clean";
@@ -219,7 +319,13 @@ function renderResults(data) {
     resultsHeading.textContent =
       "Found " + findings.length + " " + label + " in " + data.repo;
     findingsList.replaceChildren(
-      ...findings.map((finding) => createFindingCard(finding))
+      ...findings.map((finding, index) => {
+        const card = createFindingCard(finding);
+        card.classList.add("finding-enter");
+        card.classList.add("finding-" + (finding.severity || "low"));
+        card.style.animationDelay = index * 80 + "ms";
+        return card;
+      })
     );
   }
 
@@ -228,9 +334,22 @@ function renderResults(data) {
   metaNote.textContent = notes.join(" ");
 }
 
+function renderBadgeSection(data) {
+  const base = window.API_BASE || location.origin;
+  const url = base + "/api/badge/" + data.repo;
+  badgeImage.src = url;
+  badgeImage.alt = "Security status badge for " + data.repo;
+  badgeMarkdown.textContent = "![Security Status](" + url + ")";
+  badgeHtml.textContent =
+    '<img src="' + url + '" alt="Security Status">';
+  badgeSection.hidden = false;
+}
+
+
+
 /* ---------- Copy to clipboard ---------- */
 
-async function copyLine(copyButton, text) {
+async function copyLine(copyButton, text, announcement) {
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -255,19 +374,97 @@ async function copyLine(copyButton, text) {
 
   const previous = copyButton.textContent;
   copyButton.textContent = copied ? "Copied" : "Copy failed";
+  copyButton.classList.toggle("copy-btn-success", copied);
   if (liveRegion) {
     liveRegion.textContent = copied
-      ? "Fixed line copied to clipboard."
-      : "Copy failed — select the line manually.";
+      ? announcement || "Copied to clipboard."
+      : "Copy failed — select the text manually.";
   }
   window.setTimeout(() => {
     copyButton.textContent = previous;
+    copyButton.classList.remove("copy-btn-success");
   }, 1500);
+}
+
+function buildReportMarkdown(data) {
+  const findings = Array.isArray(data.findings) ? data.findings : [];
+  const lines = [];
+  lines.push("# Security scan report — " + data.repo);
+  lines.push("");
+  lines.push(
+    "- **Verdict:** " +
+      (data.overall === "clean"
+        ? "Clean"
+        : "Issues found (" + findings.length + ")")
+  );
+  if (data.manifest_found) {
+    lines.push("- **Manifest:** " + data.manifest_found);
+  }
+  if (data.cached) {
+    lines.push("- **Cached:** yes (repo unchanged since last scan)");
+  }
+  if (data.osv_unavailable) {
+    lines.push(
+      "- **Note:** OSV.dev was unreachable; results cover the curated list only."
+    );
+  }
+  if (Array.isArray(data.unpinned) && data.unpinned.length > 0) {
+    lines.push(
+      "- **Unpinned (not advisory-checked):** " + data.unpinned.join(", ")
+    );
+  }
+  lines.push("");
+  if (findings.length === 0) {
+    lines.push("No known issues found.");
+  } else {
+    findings.forEach((finding, index) => {
+      lines.push(
+        "## " +
+          (index + 1) +
+          ". " +
+          finding.package +
+          " (" +
+          (finding.severity || "unknown") +
+          ")"
+      );
+      lines.push("");
+      if (finding.advisory_id) {
+        lines.push(
+          "- Advisory: [" +
+            finding.advisory_id +
+            "](https://osv.dev/vulnerability/" +
+            encodeURIComponent(finding.advisory_id) +
+            ")"
+        );
+      }
+      lines.push("- Installed: " + (finding.installed_version || "unknown"));
+      if (finding.safe_version) {
+        lines.push("- Safe version: " + finding.safe_version);
+      }
+      if (finding.campaign) {
+        lines.push("- Campaign: " + finding.campaign);
+      }
+      if (finding.explanation) {
+        lines.push("- " + finding.explanation);
+      }
+      const fix = finding.fix_diff;
+      if (fix && fix.manifest_line_before !== undefined) {
+        lines.push("");
+        lines.push("```diff");
+        lines.push("- " + fix.manifest_line_before);
+        lines.push("+ " + fix.manifest_line_after);
+        lines.push("```");
+      }
+      lines.push("");
+    });
+  }
+  return lines.join("\n");
 }
 
 /* ---------- Error rendering ---------- */
 
 function showError(data) {
+  stopStageProgress(false);
   const reason = data && data.reason;
   let message = REASON_MESSAGES[reason] || GENERIC_MESSAGE;
 
@@ -285,6 +482,7 @@ function showError(data) {
 
 async function runScan(repoUrl) {
   setState(STATE.LOADING);
+  startStageProgress();
 
   let response;
   try {
@@ -297,6 +495,9 @@ async function runScan(repoUrl) {
     errorRegion.textContent =
       "Could not reach the scanner. Is the backend running?";
     setState(STATE.ERROR);
+    rateLimitEl.hidden = true;
+    stopStageProgress(false);
+    input.focus();
     input.focus();
     return;
   }
@@ -309,6 +510,7 @@ async function runScan(repoUrl) {
     return;
   }
 
+  renderRateLimit(data);
   if (!response.ok) {
     showError({ reason: "http_" + response.status });
     return;
@@ -320,8 +522,18 @@ async function runScan(repoUrl) {
   }
 
   if (data.status === "completed") {
+    stopStageProgress(true);
+    lastReportData = data;
     renderResults(data);
+    saveHistory(data);
+    renderBadgeSection(data);
     setState(data.overall === "clean" ? STATE.CLEAN : STATE.ISSUES);
+    
+    setTimeout(() => {
+      const y = results.getBoundingClientRect().top + window.scrollY - 30;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }, 150);
+
     if (liveRegion) {
       liveRegion.textContent =
         data.overall === "clean"
@@ -334,10 +546,130 @@ async function runScan(repoUrl) {
   showError({ reason: "unknown" });
 }
 
+/* ---------- Demo examples & recent scans ---------- */
+
+const HISTORY_KEY = "imrc_history";
+const HISTORY_MAX = 10;
+
+function startScan(repoUrl) {
+  if (input.disabled) {
+    return; // a scan is already running
+  }
+  input.value = repoUrl;
+  button.disabled = false;
+  form.requestSubmit();
+}
+
+function readHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return null; // localStorage unavailable — degrade silently
+  }
+}
+
+function writeHistory(entries) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function saveHistory(data) {
+  const entries = readHistory();
+  if (entries === null) {
+    return;
+  }
+  const entry = {
+    repo: data.repo,
+    url: "https://github.com/" + data.repo,
+    overall: data.overall,
+    findingCount: Array.isArray(data.findings) ? data.findings.length : 0,
+    scannedAt: new Date().toISOString(),
+  };
+  const rest = entries.filter((item) => !item || item.repo !== entry.repo);
+  rest.unshift(entry);
+  if (writeHistory(rest.slice(0, HISTORY_MAX))) {
+    renderHistory();
+  }
+}
+
+function relativeTime(iso) {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) {
+    return "just now";
+  }
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) {
+    return minutes + " min ago";
+  }
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return hours + " hr ago";
+  }
+  const days = Math.round(hours / 24);
+  return days + " day" + (days === 1 ? "" : "s") + " ago";
+}
+
+function createHistoryEntry(entry) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "history-entry";
+  row.addEventListener("click", () => startScan(entry.url));
+
+  const name = document.createElement("code");
+  name.textContent = entry.repo || "";
+
+  const status = document.createElement("span");
+  const count = Number(entry.findingCount) || 0;
+  if (entry.overall === "clean") {
+    status.className = "history-status history-status--clean";
+    status.textContent = "Clean";
+  } else {
+    status.className = "history-status history-status--issues";
+    status.textContent = count + " issue" + (count === 1 ? "" : "s");
+  }
+
+  const time = document.createElement("span");
+  time.className = "history-time";
+  time.textContent = relativeTime(entry.scannedAt);
+
+  row.append(name, status, time);
+  return row;
+}
+
+function renderHistory() {
+  const entries = readHistory();
+  if (entries === null || entries.length === 0) {
+    historySection.hidden = false;
+    historyList.replaceChildren();
+    historyEmpty.hidden = false;
+    clearHistoryButton.hidden = true;
+    return;
+  }
+  historyEmpty.hidden = true;
+  clearHistoryButton.hidden = false;
+  historyList.replaceChildren(...entries.map(createHistoryEntry));
+  historySection.hidden = false;
+}
+
+
 /* ---------- Wire up ---------- */
 
 input.addEventListener("input", () => {
   button.disabled = input.value.trim() === "";
+});
+
+input.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    if (!button.disabled) {
+      form.requestSubmit();
+    }
+  }
 });
 
 form.addEventListener("submit", (event) => {
@@ -347,5 +679,51 @@ form.addEventListener("submit", (event) => {
     runScan(repoUrl);
   }
 });
+
+copyMarkdownButton.addEventListener("click", () =>
+  copyLine(
+    copyMarkdownButton,
+    badgeMarkdown.textContent,
+    "Badge Markdown snippet copied to clipboard."
+  )
+);
+copyHtmlButton.addEventListener("click", () =>
+  copyLine(
+    copyHtmlButton,
+    badgeHtml.textContent,
+    "Badge HTML snippet copied to clipboard."
+  )
+);
+copyHtmlButton.addEventListener("click", () =>
+  copyLine(
+    copyHtmlButton,
+    badgeHtml.textContent,
+    "Badge HTML snippet copied to clipboard."
+  )
+);
+
+copyReportButton.addEventListener("click", () => {
+  if (lastReportData !== null) {
+    copyLine(
+      copyReportButton,
+      buildReportMarkdown(lastReportData),
+      "Full report copied to clipboard."
+    );
+  }
+});
+
+document.querySelectorAll(".example-btn").forEach((exampleButton) => {
+  exampleButton.addEventListener("click", () =>
+    startScan(exampleButton.dataset.repoUrl)
+  );
+});
+
+clearHistoryButton.addEventListener("click", () => {
+  if (writeHistory([])) {
+    renderHistory();
+  }
+});
+
+renderHistory();
 
 setState(STATE.IDLE);
