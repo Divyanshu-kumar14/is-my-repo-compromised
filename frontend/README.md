@@ -35,8 +35,9 @@ via `CORS_ORIGIN` (default `*` for dev).
   failures get a generic message.
 - Finding cards render server-ordered findings sorted by severity; all
   text is set via `textContent` (finding text originates from the LLM).
-- Each card shows its advisory ID (e.g. `GHSA-xxxx`) linking to
-  osv.dev; multiple advisories for one package render as separate cards.
-  IOC-only findings omit the link (no OSV advisory ID).
+- Each card shows its advisory ID (e.g. `GHSA-xxxx` / `MAL-2026-xxxx`)
+  linking to osv.dev; multiple advisories for one package render as
+  separate cards. Curated-IOC findings carry their own advisory IDs, so
+  they link out too.
 - "Copy fixed line" uses `navigator.clipboard` with an `execCommand`
   fallback for insecure contexts.

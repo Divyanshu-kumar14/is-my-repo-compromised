@@ -15,7 +15,7 @@ import pytest
 
 import app.main as main
 from app.github_client import GithubClient
-from app.llm_triage import GroqTriageClient, SYSTEM_PROMPT
+from app.llm_triage import GroqTriageClient, SYSTEM_PROMPT, TriageEntry
 from app.osv_client import OsvClient
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -188,6 +188,7 @@ async def test_scan_success_with_ioc_hit_and_fix_diff(
     assert finding["package"] == "axios"
     assert finding["installed_version"] == "0.30.4"
     assert finding["source"] == "curated_ioc"
+    assert finding["advisory_id"] == "MAL-2026-2307"
     assert finding["severity"] == "critical"
     assert "Axios" in finding["campaign"]
     assert finding["explanation"] == "The malicious build exfiltrates secrets."
@@ -215,6 +216,23 @@ async def test_scan_success_with_ioc_hit_and_fix_diff(
             "known_fixed_versions": [],
         }
     ]
+
+
+def test_finding_payload_omits_advisory_id_when_empty() -> None:
+    """The advisory_id key is absent from the payload, not blank."""
+    entry = TriageEntry(
+        package="axios",
+        installed_version="0.30.4",
+        source="curated_ioc",
+        severity="critical",
+        campaign="test campaign",
+        explanation="test explanation",
+        safe_version="",
+    )
+    payload = main._build_finding_payloads([entry], [])
+    assert payload[0]["package"] == "axios"
+    assert "advisory_id" not in payload[0]
+
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +581,7 @@ async def test_scan_osv_finding_with_fix_diff(client, monkeypatch) -> None:
     assert response.status_code == 200
     finding = response.json()["findings"][0]
     assert finding["source"] == "osv"
+    assert finding["advisory_id"] == "GHSA-wx9m-wx4f-4cmg"
     assert finding["severity"] == "critical"
     assert finding["fix_diff"]["manifest_line_after"] == '"mistralai": "^2.4.7"'
 
