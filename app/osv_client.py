@@ -255,7 +255,7 @@ class OsvClient:
         if not isinstance(results, list):
             raise OsvError(REASON_OSV_UNAVAILABLE)
         # OSV guarantees result order matches input; pad if the API under-returns.
-        padded = list(results) + [[] for _ in range(len(queries) - len(results))]
+        padded = list(results) + [{} for _ in range(len(queries) - len(results))]
         return [
             [v for v in (entry.get("vulns") or []) if isinstance(v, dict)]
             for entry in padded[: len(queries)]
@@ -325,6 +325,30 @@ class OsvClient:
                         severity=severity_from_vuln(vuln),
                         campaign=str(summary) if summary else None,
                         advisory_ids=(advisory_id,),
+                        known_fixed_versions=_fixed_versions(vuln),
                     )
                 )
         return findings
+
+
+def _fixed_versions(vuln: dict) -> tuple[str, ...]:
+    """Collect the versions that fix an advisory from its ``affected`` ranges.
+
+    OSV encodes fixes as ``ranges[].events[].fixed`` (e.g. SEMVER
+    ``[{"introduced": "0"}, {"fixed": "6.14.1"}]``). Returns an empty
+    tuple when the advisory states no fix, so the LLM never fabricates one.
+    """
+    versions: list[str] = []
+    for affected in vuln.get("affected") or []:
+        if not isinstance(affected, dict):
+            continue
+        for rng in affected.get("ranges") or []:
+            if not isinstance(rng, dict):
+                continue
+            for event in rng.get("events") or []:
+                if not isinstance(event, dict):
+                    continue
+                fixed = event.get("fixed")
+                if isinstance(fixed, str) and fixed and fixed not in versions:
+                    versions.append(fixed)
+    return tuple(versions)
