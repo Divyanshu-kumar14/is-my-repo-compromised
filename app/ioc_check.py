@@ -48,6 +48,9 @@ class Finding:
             OSV summary). None when the advisory has no summary.
         advisory_ids: OSV advisory IDs (e.g. GHSA-xxxx / MAL-2026-xxxx).
             Empty for curated-IOC findings (use the IOC advisory field).
+        known_fixed_versions: Versions that fix this finding, extracted from
+            OSV advisory ``affected`` ranges. Empty when the advisory does not
+            state a fix (or for curated-IOC findings).
     """
 
     package: str
@@ -56,6 +59,7 @@ class Finding:
     severity: str
     campaign: str | None
     advisory_ids: tuple[str, ...] = ()
+    known_fixed_versions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

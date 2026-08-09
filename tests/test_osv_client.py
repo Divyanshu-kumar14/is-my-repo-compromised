@@ -202,11 +202,14 @@ async def test_check_deps_returns_findings_with_enriched_severity() -> None:
     assert mistralai.severity == "critical"  # from recorded GHSA db severity
     assert mistralai.campaign == "Malicious dropper in mistralai 2.4.6 PyPI package"
     assert mistralai.advisory_ids == ("GHSA-wx9m-wx4f-4cmg",)
+    assert mistralai.known_fixed_versions == ()  # advisory states no fix
 
     ua = by_package["ua-parser-js"]
     assert ua.severity == "high"
     assert ua.campaign == "Embedded malware in ua-parser-js"
     assert ua.advisory_ids == ("GHSA-pjwm-rvh2-c87w",)
+    # Fixed versions extracted from the advisory's affected ranges, deduped.
+    assert ua.known_fixed_versions == ("0.7.30", "0.8.1", "1.0.1")
 
 async def test_check_deps_empty_list_is_noop() -> None:
     transport = httpx.MockTransport(_batch_router)
