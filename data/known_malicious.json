@@ -1,0 +1,122 @@
+[
+  {
+    "package": "axios",
+    "ecosystem": "npm",
+    "version": "1.14.1",
+    "campaign": "2026-03 Axios RAT dropper (compromised maintainer account, plain-crypto-js exfiltration)",
+    "severity": "critical",
+    "advisory": "MAL-2026-2307"
+  },
+  {
+    "package": "axios",
+    "ecosystem": "npm",
+    "version": "0.30.4",
+    "campaign": "2026-03 Axios RAT dropper (compromised maintainer account, plain-crypto-js exfiltration)",
+    "severity": "critical",
+    "advisory": "MAL-2026-2307"
+  },
+  {
+    "package": "litellm",
+    "ecosystem": "pypi",
+    "version": "1.82.8",
+    "campaign": "2026-03 LiteLLM .pth credential harvester (harvests AWS/GCP/Azure/OpenAI keys)",
+    "severity": "critical",
+    "advisory": "MAL-2026-2144"
+  },
+  {
+    "package": "litellm",
+    "ecosystem": "pypi",
+    "version": "1.82.7",
+    "campaign": "2026-03 LiteLLM .pth credential harvester (harvests AWS/GCP/Azure/OpenAI keys)",
+    "severity": "critical",
+    "advisory": "MAL-2026-2144"
+  },
+  {
+    "package": "mistralai",
+    "ecosystem": "pypi",
+    "version": "2.4.6",
+    "campaign": "2026-05 Mini Shai-Hulud malicious dropper (exfiltrates credentials to shai-hulud.dev)",
+    "severity": "critical",
+    "advisory": "GHSA-wx9m-wx4f-4cmg"
+  },
+  {
+    "package": "guardrails-ai",
+    "ecosystem": "pypi",
+    "version": "0.10.1",
+    "campaign": "2026-05 Mini Shai-Hulud supply-chain compromise (credential exfiltration)",
+    "severity": "critical",
+    "advisory": "GHSA-xmpw-2vmm-p4p6"
+  },
+  {
+    "package": "@opensearch-project/opensearch",
+    "ecosystem": "npm",
+    "version": "3.6.2",
+    "campaign": "2026-05 Mini Shai-Hulud malware on npm (credential exfiltration)",
+    "severity": "critical",
+    "advisory": "GHSA-27f5-xjrr-q9ff"
+  },
+  {
+    "package": "ua-parser-js",
+    "ecosystem": "npm",
+    "version": "0.7.29",
+    "campaign": "2021-10 ua-parser-js embedded cryptominer / credential theft",
+    "severity": "high",
+    "advisory": "GHSA-pjwm-rvh2-c87w"
+  },
+  {
+    "package": "ua-parser-js",
+    "ecosystem": "npm",
+    "version": "0.8.0",
+    "campaign": "2021-10 ua-parser-js embedded cryptominer / credential theft",
+    "severity": "high",
+    "advisory": "GHSA-pjwm-rvh2-c87w"
+  },
+  {
+    "package": "coa",
+    "ecosystem": "npm",
+    "version": "2.0.4",
+    "campaign": "2021-11 coa credential theft (compromised maintainer account)",
+    "severity": "high",
+    "advisory": "GHSA-73qr-pfmq-6rp8"
+  },
+  {
+    "package": "rc",
+    "ecosystem": "npm",
+    "version": "1.2.9",
+    "campaign": "2021-11 rc credential theft (compromised maintainer account)",
+    "severity": "high",
+    "advisory": "GHSA-g2q5-5433-rhrf"
+  },
+  {
+    "package": "node-ipc",
+    "ecosystem": "npm",
+    "version": "10.1.2",
+    "campaign": "2022-03 node-ipc protestware (deletes user files / overwrites with ransom note)",
+    "severity": "high",
+    "advisory": "GHSA-97m3-w2cp-4xx6"
+  },
+  {
+    "package": "eslint-scope",
+    "ecosystem": "npm",
+    "version": "3.7.2",
+    "campaign": "2018-07 eslint-scope credential theft (stole .npmrc tokens)",
+    "severity": "high",
+    "advisory": "GHSA-hxxf-q3w9-4xgw"
+  },
+  {
+    "package": "event-stream",
+    "ecosystem": "npm",
+    "version": "3.3.6",
+    "campaign": "2018-11 event-stream bitcoin wallet backdoor (payments module)",
+    "severity": "critical",
+    "advisory": "GHSA-mh6f-8j2x-4483"
+  },
+  {
+    "package": "flatmap-stream",
+    "ecosystem": "npm",
+    "version": "0.1.1",
+    "campaign": "2018-11 flatmap-stream backdoor payload (bitcoin wallet drainer)",
+    "severity": "critical",
+    "advisory": "GHSA-9x64-5r7x-2q53"
+  }
+]
