@@ -10,9 +10,11 @@ HTTP 200 with ``{"status": "error", "reason": ...}``; no raw exceptions
 escape to the HTTP layer.
 """
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from fastapi.staticfiles import StaticFiles
 from app.cache import cache_key, get_cached, set_cached
 from app.config import CORS_ORIGIN, validate_required_env
 from app.fix_diff import build_fix_diff
@@ -87,10 +89,12 @@ def _build_finding_payloads(
             "package": entry.package,
             "installed_version": entry.installed_version,
             "source": entry.source,
-            "campaign": entry.campaign,
-            "severity": entry.severity,
             "explanation": entry.explanation,
+            "severity": entry.severity,
+            "campaign": entry.campaign,
         }
+        if entry.advisory_id:
+            payload["advisory_id"] = entry.advisory_id
         if entry.safe_version:
             payload["safe_version"] = entry.safe_version
             dep = dep_index.get((entry.package.casefold(), entry.installed_version))
@@ -203,3 +207,10 @@ async def scan(request: ScanRequest) -> dict:
     )
     set_cached(key, response)
     return response
+
+
+# Phase 6: serve the single-page frontend from FastAPI. Mounted last so the
+# API routes above always win path matching; /docs and /openapi.json stay
+# available because they were registered when the app was created.
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

@@ -70,7 +70,7 @@ class TriageEntry:
     campaign: str | None
     explanation: str
     safe_version: str
-
+    advisory_id: str = ""
 
 @dataclass(frozen=True)
 class TriageResult:
@@ -193,6 +193,7 @@ def _fallback_result(findings: list[Finding]) -> TriageResult:
                 else "No advisory summary available from the source."
             ),
             safe_version="",
+            advisory_id=finding.advisory_ids[0] if finding.advisory_ids else "",
         )
         for finding in findings
     ]
@@ -219,6 +220,7 @@ def _map_result(findings: list[Finding], llm_findings: list[dict]) -> TriageResu
                 campaign=finding.campaign,
                 explanation=llm["explanation"] if llm else "",
                 safe_version=llm["safe_version"] if llm else "",
+                advisory_id=finding.advisory_ids[0] if finding.advisory_ids else "",
             )
         )
     return TriageResult(entries=entries, used_fallback=False)
